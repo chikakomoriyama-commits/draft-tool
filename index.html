@@ -292,9 +292,14 @@
         <hr class="divider">
 
         <div class="row">
-          <label class="label" for="paste">申込み行を貼り付け</label>
-          <textarea class="textarea" id="paste" rows="4" placeholder="スプレッドシートの行をそのままコピーして貼り付け"></textarea>
-          <div class="hint">行を貼ると下の項目に振り分けます。違っていたら直せます。</div>
+          <label class="label" for="paste">申込みデータを貼り付け（見出し行＋申込み行）</label>
+          <textarea class="textarea" id="paste" rows="5" placeholder="シートの1行目（見出し）と申込みの行を、まとめてコピーして貼り付け"></textarea>
+          <div class="hint">見出しの名前（お名前・メールアドレス…）で各項目に振り分けます。列の並びや講座が違っても大丈夫です。見出しなしで1行だけ貼った場合も、できる範囲で推測します。</div>
+        </div>
+
+        <div class="row" id="row-pick-wrap" hidden>
+          <label class="label" for="row-pick">複数の申込みがあります。どの方への返信ですか？</label>
+          <select class="select" id="row-pick"></select>
         </div>
 
         <div class="row parsed" id="parsed-fields"></div>
@@ -306,6 +311,14 @@
         </div>
 
         <div class="row" style="margin-top:20px">
+          <div class="chk" style="align-items:center">
+            <input type="checkbox" id="is-new" style="width:auto;margin:0">
+            <label for="is-new" style="margin:0;font-weight:400;color:var(--ink)">新規（初参加）の方 <span style="color:var(--faint)">— きっかけ欄の記入から自動で推測します。違っていたら直してください</span></label>
+          </div>
+          <div class="chk" style="align-items:center">
+            <input type="checkbox" id="ask-referrer" style="width:auto;margin:0">
+            <label for="ask-referrer" style="margin:0;font-weight:400;color:var(--ink)">「どなたのご紹介でしたか」と尋ねる一文を入れる <span style="color:var(--faint)">— 新規＋紹介の方に自動でオン</span></label>
+          </div>
           <div class="chk" style="align-items:center">
             <input type="checkbox" id="ask-source" style="width:auto;margin:0">
             <label for="ask-source" style="margin:0;font-weight:400;color:var(--ink)">「知ったきっかけ」を尋ねる一文を入れる</label>
@@ -778,9 +791,9 @@
 
   // ===== ドラフト作成 =====
   const PF = [
-    ['p-name', 'お名前'], ['p-email', 'メール'], ['p-source', '知ったきっかけ'],
-    ['p-msg', 'メッセージ'], ['p-receipt', '領収書'], ['p-addr', '領収書の宛名'],
-    ['p-fee', '受講料'], ['p-slot', '日程・会場']
+    ['p-name', 'お名前'], ['p-email', 'メール'], ['p-slot', '申込内容'],
+    ['p-goal', '得たいこと'], ['p-source', 'きっかけ'], ['p-msg', 'メッセージ'],
+    ['p-receipt', '領収書'], ['p-addr', '領収書の宛名'], ['p-fee', '受講料']
   ];
 
   function renderParsedFields() {
@@ -788,17 +801,94 @@
       `<label for="${id}">${label}</label><input type="text" class="input" id="${id}">`).join('');
   }
 
-  function parseRow(raw) {
+  // タブ区切りテキストをパース（Googleシートのコピーで入るセル内改行「"..."」に対応）
+  function parseTSV(raw) {
+    const rows = [];
+    let row = [], cell = '', inQuote = false;
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw[i];
+      if (inQuote) {
+        if (ch === '"') {
+          if (raw[i + 1] === '"') { cell += '"'; i++; }
+          else inQuote = false;
+        } else cell += ch;
+      } else if (ch === '"' && cell === '') {
+        inQuote = true;
+      } else if (ch === '\t') {
+        row.push(cell); cell = '';
+      } else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && raw[i + 1] === '\n') i++;
+        row.push(cell); cell = '';
+        if (row.some(c => c.trim())) rows.push(row);
+        row = [];
+      } else cell += ch;
+    }
+    row.push(cell);
+    if (row.some(c => c.trim())) rows.push(row);
+    return rows;
+  }
+
+  // 見出し名 → 項目のマッピング（部分一致・上から順に判定）
+  function headerKey(h) {
+    h = h.trim();
+    if (!h) return null;
+    if (h.includes('タイムスタンプ')) return 'ts';
+    if (h.includes('メールアドレス') || /^メール/.test(h)) return 'email';
+    if (h.includes('名前')) return 'name';
+    if (h.includes('参加希望') || h.includes('受講するコース') || (h.includes('コース') && !h.includes('得たい'))) return 'slot';
+    if (h.includes('きっかけ') && h.includes('その他')) return 'sourceOther';
+    if (h.includes('きっかけ')) return 'source';
+    if (h.includes('領収書')) return 'receipt';
+    if (h.includes('得たいこと') || h.includes('目標') || h.includes('アクションステップ')) return 'goal';
+    if (h.includes('メッセージ')) return 'msg';
+    return null; // 「最初に受けた時期」「フォローアップ」などは今は使わない
+  }
+
+  function looksLikeHeader(cells) {
+    return cells.some(c => c.includes('タイムスタンプ')) ||
+      (cells.some(c => c.includes('名前')) && cells.some(c => c.includes('メール')) && !cells.some(c => c.includes('@')));
+  }
+
+  // メッセージ欄から領収書の宛名らしき文字列を抜き出す
+  function extractAddr(msg) {
+    if (!msg) return '';
+    let m = msg.match(/(?:領収書の?宛名|宛名)(?:書き)?[はをのー:：]*[\s　]*[「『]?([^\n「」『』]+?)[」』]?(?:で(?:す|お願い)|宛|$)/m);
+    if (m) return m[1].replace(/[\s　]+$/, '').trim();
+    m = msg.match(/^[「『]?([^\n]{2,30}?(?:株式会社|合同会社|有限会社|法人)[^\n]{0,20}?)[」』]?(?:で(?:す|お願い)|宛|$)/m);
+    if (m) return m[1].trim();
+    m = msg.match(/((?:株式会社|合同会社|有限会社|一般社団法人|NPO法人)[\s　]?[^\n\s、。]{1,25})/);
+    if (m) return m[1].trim();
+    return '';
+  }
+
+  function rowToFields(header, cells) {
+    const out = { name: '', email: '', source: '', sourceOther: '', msg: '', receipt: '', addr: '', fee: '', slot: '', goal: '' };
+    cells.forEach((c, i) => {
+      const key = header ? headerKey(header[i] || '') : null;
+      c = (c || '').trim();
+      if (!key || key === 'ts' || !c) return;
+      if (key === 'sourceOther') out.sourceOther = c;
+      else if (out[key] !== undefined && !out[key]) out[key] = c;
+    });
+    if (out.sourceOther) out.source = out.source ? out.source + ' / ' + out.sourceOther : out.sourceOther;
+    const feeM = (out.slot || '').match(/([\d,]{4,})\s*円/);
+    if (feeM) out.fee = feeM[1] + '円';
+    if (/必要/.test(out.receipt)) out.addr = extractAddr(out.msg);
+    return out;
+  }
+
+  // 見出しなしの1行貼り付け用（従来の推測ロジック）
+  function parseRowLegacy(raw) {
     const cells = raw.split('\t').map(s => s.trim());
     const flat = cells.length > 1 ? cells : raw.split(/\n/).map(s => s.trim());
-    const out = { name: '', email: '', source: '', msg: '', receipt: '', addr: '', fee: '', slot: '' };
+    const out = { name: '', email: '', source: '', msg: '', receipt: '', addr: '', fee: '', slot: '', goal: '' };
     const used = new Set();
     flat.forEach((c, i) => {
       if (!c) return;
       if (!out.email && /@/.test(c)) { out.email = c; used.add(i); }
       else if (!out.fee && /^[¥￥]?[\d,]+円?$/.test(c) && /[¥￥,]/.test(c)) { out.fee = c; used.add(i); }
       else if (!out.receipt && /領収書/.test(c)) { out.receipt = c; used.add(i); }
-      else if (!out.slot && /(年|月).*(日)/.test(c) && /(円|zoom|会館|オンライン|Zoom)/i.test(c)) { out.slot = c; used.add(i); }
+      else if (!out.slot && /(年|月).*(日)/.test(c) && /(円|zoom|会館|オンライン|Zoom|コース)/i.test(c)) { out.slot = c; used.add(i); }
     });
     const rest = flat.map((c, i) => ({ c, i })).filter(x => x.c && !used.has(x.i) && !/^\d{4}\/\d{1,2}\/\d{1,2}/.test(x.c) && !/^\d+$/.test(x.c));
     if (rest.length) { out.name = rest[0].c; used.add(rest[0].i); }
@@ -808,25 +898,58 @@
     rest2.forEach(x => { if (!longest || x.c.length > longest.c.length) longest = x; });
     if (longest && longest.c.length > 25) out.msg = longest.c;
     if (out.receipt && /必要/.test(out.receipt)) {
-      const cand = rest2.filter(x => x.c !== out.msg && x.c !== out.source);
-      const a = cand.find(x => /宛名|様|御中|株式会社|学校|法人/.test(x.c)) || cand[cand.length - 1];
-      if (a) out.addr = a.c.replace(/^宛名は\s*/, '').replace(/\s*でお願いします。?$/, '');
+      out.addr = extractAddr(out.msg) || '';
     }
     return out;
   }
 
-  $('paste').addEventListener('input', () => {
-    const raw = $('paste').value.trim();
-    if (!raw) return;
-    const p = parseRow(raw);
-    $('p-name').value = p.name;
-    $('p-email').value = p.email;
-    $('p-source').value = p.source;
-    $('p-msg').value = p.msg;
-    $('p-receipt').value = p.receipt;
-    $('p-addr').value = p.addr;
-    $('p-fee').value = p.fee;
-    $('p-slot').value = p.slot;
+  let parsedRows = [];
+
+  function fillFields(p) {
+    $('p-name').value = p.name || '';
+    $('p-email').value = p.email || '';
+    $('p-source').value = p.source || '';
+    $('p-msg').value = p.msg || '';
+    $('p-receipt').value = p.receipt || '';
+    $('p-addr').value = p.addr || '';
+    $('p-fee').value = p.fee || '';
+    $('p-slot').value = p.slot || '';
+    $('p-goal').value = p.goal || '';
+    // 新規/紹介の自動推測：きっかけ欄は初参加の方だけが答える設問
+    const isNew = !!(p.source && p.source.trim());
+    $('is-new').checked = isNew;
+    $('ask-referrer').checked = isNew && /紹介/.test(p.source || '');
+  }
+
+  function handlePaste() {
+    const raw = $('paste').value;
+    if (!raw.trim()) return;
+    const rows = parseTSV(raw);
+    if (!rows.length) return;
+    let header = null, dataRows = rows;
+    if (looksLikeHeader(rows[0])) {
+      header = rows[0];
+      dataRows = rows.slice(1);
+    }
+    if (!dataRows.length) return;
+    parsedRows = dataRows.map(cells =>
+      header ? rowToFields(header, cells) : parseRowLegacy(cells.join('\t')));
+    const wrap = $('row-pick-wrap');
+    if (parsedRows.length > 1) {
+      wrap.hidden = false;
+      $('row-pick').innerHTML = parsedRows.map((p, i) =>
+        `<option value="${i}">${esc(p.name || p.email || ('申込み ' + (i + 1)))}</option>`).join('');
+      $('row-pick').value = '0';
+    } else {
+      wrap.hidden = true;
+    }
+    fillFields(parsedRows[0]);
+  }
+
+  $('paste').addEventListener('input', handlePaste);
+  $('row-pick').addEventListener('change', () => {
+    const p = parsedRows[Number($('row-pick').value)];
+    if (p) fillFields(p);
   });
 
   function currentEvent() {
@@ -854,10 +977,24 @@
   function baseDraft(ev, f, personal) {
     const L = [];
     const honor = f.name ? f.name.replace(/[（(].*?[）)]/g, '').trim() : 'お名前';
+    const isNew = $('is-new').checked;
     L.push(honor + 'さま', '');
-    L.push((ev.name || '') + 'へのお申込みありがとうございます。', '');
+    if (isNew) {
+      L.push((ev.name || '') + 'へのお申込みありがとうございます。', '');
+    } else {
+      L.push('いつもありがとうございます。');
+      L.push((ev.name || '') + 'へのお申込み、確かに承りました。', '');
+    }
     if (personal) { L.push(personal, ''); }
-    L.push('・日　時：' + (f.slot || ev.date || ''));
+    // 申込内容：日程らしければ「日時」、そうでなければ「コース」として確認する
+    const slot = f.slot || '';
+    const slotIsDate = /(\d{4}年|\d{1,2}月\d{1,2}日)/.test(slot);
+    if (slot && !slotIsDate) {
+      L.push('・コース：' + slot);
+      if (ev.date) L.push('・日　時：' + ev.date);
+    } else {
+      L.push('・日　時：' + (slot ? slot.replace(/受講料[\s　]*/g, '').replace(/[\s　]*[\d,]{4,}\s*円.*$/, '').trim() : (ev.date || '')));
+    }
     L.push('');
     if (ev.format === 'onsite') {
       L.push('・会　場：');
@@ -887,6 +1024,9 @@
     }
     L.push('');
     if (ev.extra) { L.push(ev.extra, ''); }
+    if ($('ask-referrer').checked) {
+      L.push('もしよかったら、どなたのご紹介でしたか教えていただけると嬉しいです。', '');
+    }
     if ($('ask-source').checked) {
       L.push('もしよかったら、このワークショップを知ったきっかけを教えていただけると嬉しいです。', '');
     }
@@ -905,7 +1045,8 @@
       receipt: $('p-receipt').value.trim(),
       addr: $('p-addr').value.trim(),
       fee: $('p-fee').value.trim(),
-      slot: $('p-slot').value.trim()
+      slot: $('p-slot').value.trim(),
+      goal: $('p-goal').value.trim()
     };
     $('out').value = baseDraft(ev, f, $('p-personal').value.trim());
     $('gen-status').textContent = '';
