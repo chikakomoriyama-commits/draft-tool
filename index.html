@@ -411,6 +411,17 @@
         </div>
       </div>
 
+      <div class="grid2">
+        <div class="row">
+          <label class="label" for="f-gas">自動取得URL（Apps Scriptのウェブアプリ）</label>
+          <input type="url" class="input" id="f-gas" placeholder="https://script.google.com/macros/s/.../exec?token=...">
+        </div>
+        <div class="row">
+          <label class="label" for="f-tab">マスター表のタブ名</label>
+          <input type="text" class="input" id="f-tab" placeholder="例：FST / SCCP / Sales">
+        </div>
+      </div>
+
       <div class="row">
         <label class="label" for="f-bank">振込先</label>
         <textarea class="textarea" id="f-bank" rows="2"></textarea>
@@ -573,6 +584,8 @@
     ['f-fee', '参加費', false],
     ['f-bank', '振込先', true],
     ['f-sheet', '申込みスプレッドシートURL', false],
+    ['f-gas', '自動取得URL', false],
+    ['f-tab', 'タブ名', false],
     ['f-pre', '事前学習リンク', false]
   ];
 
@@ -672,6 +685,8 @@
       fee: $('f-fee').value.trim(),
       bank: $('f-bank').value.trim(),
       sheet_url: $('f-sheet').value.trim(),
+      gas_url: $('f-gas').value.trim(),
+      tab_name: $('f-tab').value.trim(),
       pre_url: $('f-pre').value.trim(),
       has_pre: $('f-haspre').checked,
       extra: $('f-extra').value.trim(),
@@ -715,6 +730,8 @@
     $('f-fee').value = e.fee || '';
     $('f-bank').value = e.bank || DEFAULT_BANK;
     $('f-sheet').value = e.sheet_url || '';
+    $('f-gas').value = e.gas_url || '';
+    $('f-tab').value = e.tab_name || '';
     $('f-pre').value = e.pre_url || '';
     $('f-haspre').checked = e.has_pre !== false;
     $('f-extra').value = e.extra || '';
@@ -862,11 +879,12 @@
   }
 
   function rowToFields(header, cells) {
-    const out = { name: '', email: '', source: '', sourceOther: '', msg: '', receipt: '', addr: '', fee: '', slot: '', goal: '' };
+    const out = { ts: '', name: '', email: '', source: '', sourceOther: '', msg: '', receipt: '', addr: '', fee: '', slot: '', goal: '' };
     cells.forEach((c, i) => {
       const key = header ? headerKey(header[i] || '') : null;
       c = (c || '').trim();
-      if (!key || key === 'ts' || !c) return;
+      if (!key || !c) return;
+      if (key === 'ts') { if (!out.ts) out.ts = c; return; }
       if (key === 'sourceOther') out.sourceOther = c;
       else if (out[key] !== undefined && !out[key]) out[key] = c;
     });
@@ -960,9 +978,63 @@
     const e = currentEvent();
     const bar = $('sheet-bar');
     if (!e) { bar.innerHTML = ''; return; }
-    bar.innerHTML = e.sheet_url
-      ? `<a href="${esc(e.sheet_url)}" target="_blank" rel="noopener"><button type="button" class="btn btn-secondary">申込みシートを開く</button></a><span class="status">開いたら最新の行をコピーしてください</span>`
-      : `<span class="status">このイベントにはスプレッドシートのURLが登録されていません。</span>`;
+    const parts = [];
+    if (e.gas_url && e.tab_name) {
+      parts.push(`<button type="button" class="btn btn-primary" id="fetch-latest">最新の申込みを取得</button>`);
+    }
+    if (e.sheet_url) {
+      parts.push(`<a href="${esc(e.sheet_url)}" target="_blank" rel="noopener"><button type="button" class="btn btn-secondary">申込みシートを開く</button></a>`);
+    }
+    if (!parts.length) {
+      parts.push(`<span class="status">イベント登録で「自動取得URL＋タブ名」か「スプレッドシートURL」を設定すると、ここから取得・確認できます。</span>`);
+    }
+    parts.push(`<span class="status" id="fetch-latest-status"></span>`);
+    bar.innerHTML = parts.join('');
+    const btn = bar.querySelector('#fetch-latest');
+    if (btn) btn.addEventListener('click', fetchLatest);
+  }
+
+  async function fetchLatest() {
+    const e = currentEvent();
+    if (!e || !e.gas_url || !e.tab_name) return;
+    const btn = $('sheet-bar').querySelector('#fetch-latest');
+    const statusEl = $('fetch-latest-status');
+    statusEl.classList.remove('error');
+    statusEl.textContent = '取得中…';
+    if (btn) btn.disabled = true;
+    try {
+      const sep = e.gas_url.includes('?') ? '&' : '?';
+      const res = await fetch(e.gas_url + sep + 'sheet=' + encodeURIComponent(e.tab_name) + '&limit=10');
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || '取得に失敗しました (' + res.status + ')');
+      }
+      if (!data.rows || !data.rows.length) {
+        statusEl.textContent = 'このタブにはまだ申込みがありません。';
+        return;
+      }
+      // 新しい順に並べ替えて既存の流れに乗せる
+      const rows = data.rows.slice().reverse();
+      parsedRows = rows.map(cells => rowToFields(data.header, cells));
+      const wrap = $('row-pick-wrap');
+      if (parsedRows.length > 1) {
+        wrap.hidden = false;
+        $('row-pick').innerHTML = parsedRows.map((p, i) =>
+          `<option value="${i}">${esc((p.name || p.email || ('申込み ' + (i + 1))) + (p.ts ? '　' + p.ts : ''))}${i === 0 ? '（最新）' : ''}</option>`).join('');
+        $('row-pick').value = '0';
+      } else {
+        wrap.hidden = true;
+      }
+      $('paste').value = '';
+      fillFields(parsedRows[0]);
+      statusEl.textContent = '最新の申込み（' + (parsedRows[0].name || parsedRows[0].email || '') + 'さん）を取り込みました。';
+    } catch (err) {
+      console.error('fetchLatest エラー:', err);
+      statusEl.classList.add('error');
+      statusEl.textContent = '取得できませんでした：' + (err.message || '');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   }
 
   function renderPicker() {
