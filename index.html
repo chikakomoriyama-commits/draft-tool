@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>申込み返信ドラフト</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.107.0"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #FAF7F0;
+    --ink: #1A1810;
+    --muted: #3A3830;
+    --faint: #4A4840;
+    --accent: #7A6240;
+    --paper: #FFFDF6;
+    --hairline: rgba(60, 50, 30, 0.18);
+    --hairline-strong: rgba(60, 50, 30, 0.35);
+    --warn: #A8432F;
+  }
+
+  html, body { height: 100%; }
+
+  body {
+    font-family: 'Zen Kaku Gothic New', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 48px 20px 80px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app { width: 100%; max-width: 640px; }
+
+  /* ===== ログイン画面 ===== */
+  #login-screen {
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 100px 24px;
+    min-height: 60vh;
+  }
+
+  .login-title {
+    font-size: 26px;
+    font-weight: 500;
+    color: var(--ink);
+    margin-bottom: 12px;
+    letter-spacing: 0.02em;
+  }
+
+  .login-subtitle {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.8;
+    margin-bottom: 44px;
+  }
+
+  .google-login-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 28px;
+    background: var(--paper);
+    border: 1px solid var(--hairline-strong);
+    border-radius: 4px;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .google-login-btn:hover { border-color: var(--accent); }
+
+  .google-icon { width: 18px; height: 18px; flex-shrink: 0; }
+
+  /* ===== ヘッダー ===== */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 28px;
+  }
+  .title {
+    font-size: 19px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+  .sub { font-size: 12px; color: var(--faint); margin-top: 2px; }
+
+  .logout-btn {
+    background: none;
+    border: none;
+    color: var(--faint);
+    font-family: inherit;
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+  }
+  .logout-btn:hover { color: var(--muted); }
+
+  /* ===== タブ ===== */
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--hairline-strong);
+    margin-bottom: 24px;
+  }
+  .tab {
+    appearance: none;
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+    padding: 10px 4px;
+    margin-right: 22px;
+    color: var(--faint);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    letter-spacing: 0.05em;
+    transition: color 0.2s ease, border-color 0.2s ease;
+  }
+  .tab[aria-selected="true"] {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+    font-weight: 500;
+  }
+  .panel[hidden] { display: none; }
+
+  /* ===== フォーム要素 ===== */
+  .row { margin-bottom: 16px; }
+  .label {
+    display: block;
+    font-size: 11px;
+    color: var(--faint);
+    letter-spacing: 0.05em;
+    margin-bottom: 6px;
+  }
+  .input, .textarea, .select {
+    display: block;
+    width: 100%;
+    border: 1px solid var(--hairline-strong);
+    border-radius: 4px;
+    padding: 9px 11px;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--ink);
+    background: var(--paper);
+    outline: none;
+  }
+  .textarea { resize: vertical; line-height: 1.6; }
+  .input:focus, .textarea:focus, .select:focus { border-color: var(--accent); }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+  .fetch-row { display: flex; gap: 8px; }
+  .fetch-row .input { flex: 1; }
+
+  .status { font-size: 11px; color: var(--faint); margin-top: 6px; letter-spacing: 0.03em; }
+  .status.error { color: var(--warn); }
+
+  .btn {
+    font-family: inherit;
+    font-size: 13px;
+    padding: 9px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    letter-spacing: 0.04em;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+  }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+  .btn-primary { background: var(--accent); border: 1px solid var(--accent); color: var(--paper); }
+  .btn-primary:hover:not(:disabled) { opacity: 0.88; }
+  .btn-secondary { background: none; border: 1px solid var(--hairline-strong); color: var(--muted); }
+  .btn-secondary:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+
+  .divider { height: 1px; background: var(--hairline); border: 0; margin: 26px 0; }
+  .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+
+  .checklist { border: 1px solid var(--hairline); border-radius: 4px; padding: 12px 14px; }
+  .chk { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; padding: 3px 0; color: var(--faint); }
+  .chk .mark { font-weight: 600; width: 12px; flex-shrink: 0; color: var(--hairline-strong); }
+  .chk.done { color: var(--muted); }
+  .chk.done .mark { color: var(--accent); }
+
+  .list-item {
+    border: 1px solid var(--hairline);
+    border-radius: 4px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .list-name { font-weight: 500; font-size: 14px; flex: 1; min-width: 0; overflow-wrap: break-word; }
+  .badge {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    padding: 3px 8px;
+    border-radius: 10px;
+    background: var(--hairline);
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .empty { font-size: 13px; color: var(--faint); padding: 24px 0; text-align: center; }
+
+  .parsed { display: grid; grid-template-columns: 92px 1fr; gap: 8px 10px; align-items: center; }
+  .parsed label { font-size: 11px; color: var(--faint); }
+  .parsed input { font-size: 13px; padding: 6px 9px; }
+
+  .out {
+    width: 100%;
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.8;
+    min-height: 360px;
+    padding: 14px;
+    border: 1px solid var(--hairline-strong);
+    border-radius: 4px;
+    background: var(--paper);
+    color: var(--ink);
+    outline: none;
+    resize: vertical;
+  }
+  .out:focus { border-color: var(--accent); }
+
+  .hint { font-size: 11px; color: var(--faint); margin-top: 6px; line-height: 1.6; }
+
+  @media (max-width: 480px) {
+    .grid2 { grid-template-columns: 1fr; }
+    .parsed { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- ログイン画面 -->
+  <div id="login-screen" style="display:none;">
+    <h1 class="login-title">申込み返信ドラフト</h1>
+    <p class="login-subtitle">イベントを登録しておくと、申込み1行を貼るだけで返信文ができます。</p>
+    <button id="google-login-btn" class="google-login-btn">
+      <svg class="google-icon" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+        <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/>
+        <path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z" fill="#34A853"/>
+        <path d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/>
+        <path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"/>
+      </svg>
+      Googleでログイン
+    </button>
+  </div>
+
+  <!-- メインアプリ -->
+  <div class="app" id="main-app" style="display:none;">
+    <div class="header">
+      <div>
+        <div class="title">申込み返信ドラフト</div>
+        <div class="sub">イベントを登録しておくと、申込み1行を貼るだけで返信文ができます。</div>
+      </div>
+      <button class="logout-btn" id="logout-btn">ログアウト</button>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab" id="tab-draft" role="tab" aria-selected="true">ドラフト作成</button>
+      <button class="tab" id="tab-events" role="tab" aria-selected="false">イベント登録</button>
+    </div>
+
+    <!-- ============ ドラフト作成 ============ -->
+    <section class="panel" id="panel-draft" role="tabpanel">
+      <div id="draft-body">
+        <div class="row">
+          <label class="label" for="ev-pick">イベント</label>
+          <select class="select" id="ev-pick"></select>
+        </div>
+        <div class="bar" id="sheet-bar"></div>
+
+        <hr class="divider">
+
+        <div class="row">
+          <label class="label" for="paste">申込みデータを貼り付け（見出し行＋申込み行）</label>
+          <textarea class="textarea" id="paste" rows="5" placeholder="シートの1行目（見出し）と申込みの行を、まとめてコピーして貼り付け"></textarea>
+          <div class="hint">見出しの名前（お名前・メールアドレス…）で各項目に振り分けます。列の並びや講座が違っても大丈夫です。見出しなしで1行だけ貼った場合も、できる範囲で推測します。</div>
+        </div>
+
+        <div class="row" id="row-pick-wrap" hidden>
+          <label class="label" for="row-pick">複数の申込みがあります。どの方への返信ですか？</label>
+          <select class="select" id="row-pick"></select>
+        </div>
+
+        <div class="row parsed" id="parsed-fields"></div>
+
+        <div class="row" style="margin-top:20px">
+          <label class="label" for="p-personal">メッセージへの返し（この方に向けた一文）</label>
+          <textarea class="textarea" id="p-personal" rows="3" placeholder="上のメッセージ欄を読んで、触れたいことを書いてください。空欄でも構いません。"></textarea>
+          <div class="hint">本文の冒頭、お礼の直後に入ります。</div>
+        </div>
+
+        <div class="row" style="margin-top:20px">
+          <div class="chk" style="align-items:center">
+            <input type="checkbox" id="is-new" style="width:auto;margin:0">
+            <label for="is-new" style="margin:0;font-weight:400;color:var(--ink)">新規（初参加）の方 <span style="color:var(--faint)">— きっかけ欄の記入から自動で推測します。違っていたら直してください</span></label>
+          </div>
+          <div class="chk" style="align-items:center">
+            <input type="checkbox" id="ask-referrer" style="width:auto;margin:0">
+            <label for="ask-referrer" style="margin:0;font-weight:400;color:var(--ink)">「どなたのご紹介でしたか」と尋ねる一文を入れる <span style="color:var(--faint)">— 新規＋紹介の方に自動でオン</span></label>
+          </div>
+          <div class="chk" style="align-items:center">
+            <input type="checkbox" id="ask-source" style="width:auto;margin:0">
+            <label for="ask-source" style="margin:0;font-weight:400;color:var(--ink)">「知ったきっかけ」を尋ねる一文を入れる</label>
+          </div>
+          <div class="chk" style="align-items:center">
+            <input type="checkbox" id="incl-pre" style="width:auto;margin:0">
+            <label for="incl-pre" style="margin:0;font-weight:400;color:var(--ink)">事前学習リンクを今回同封する（開催が近い場合）</label>
+          </div>
+        </div>
+
+        <div class="bar">
+          <button class="btn btn-primary" id="gen">ドラフトを作る</button>
+          <span class="status" id="gen-status"></span>
+        </div>
+
+        <hr class="divider">
+
+        <div class="row">
+          <label class="label" for="out">返信ドラフト（そのまま直せます）</label>
+          <textarea class="out" id="out" spellcheck="false" placeholder="ここに返信文が出ます"></textarea>
+        </div>
+        <div class="bar">
+          <button class="btn btn-secondary" id="copy">全文コピー</button>
+          <span class="status" id="copy-status"></span>
+        </div>
+      </div>
+      <div class="empty" id="draft-empty" hidden>
+        まずイベントを登録してください。<br>
+        <button class="btn btn-secondary" style="margin-top:12px" id="goto-events">イベント登録へ</button>
+      </div>
+    </section>
+
+    <!-- ============ イベント登録 ============ -->
+    <section class="panel" id="panel-events" role="tabpanel" hidden>
+      <div class="row">
+        <label class="label">登録済みのイベント</label>
+        <div id="ev-list"></div>
+      </div>
+
+      <hr class="divider">
+
+      <div class="row"><label class="label" id="form-title">新しいイベントを登録</label></div>
+
+      <div class="row">
+        <label class="label" for="f-noteurl">note記事のURL</label>
+        <div class="fetch-row">
+          <input type="url" class="input" id="f-noteurl" placeholder="https://note.com/.../n/n...">
+          <button type="button" class="btn btn-secondary" id="fetch-btn">記事から取得</button>
+        </div>
+        <div class="status" id="fetch-status"></div>
+      </div>
+
+      <div class="row">
+        <label class="label" for="f-name">イベント名</label>
+        <input type="text" class="input" id="f-name" placeholder="例：セールスの構造アプローチ ワークショップ">
+      </div>
+
+      <div class="grid2">
+        <div class="row">
+          <label class="label" for="f-format">形式</label>
+          <select class="select" id="f-format">
+            <option value="zoom">オンライン（Zoom）</option>
+            <option value="onsite">対面</option>
+          </select>
+        </div>
+        <div class="row">
+          <label class="label" for="f-date">日時（複数行OK。年間スケジュールなどはそのまま貼れます）</label>
+          <textarea class="textarea" id="f-date" rows="2" placeholder="2026年5月15日(金) 15:00〜18:00"></textarea>
+        </div>
+      </div>
+
+      <div class="row">
+        <label class="label" for="f-place">会場</label>
+        <textarea class="textarea" id="f-place" rows="2" placeholder="会場の名称・住所・電話など。オンラインのみなら空欄でよい"></textarea>
+      </div>
+
+      <div class="row">
+        <label class="label" for="f-zoomurl">Zoom URL・接続案内</label>
+        <textarea class="textarea" id="f-zoomurl" rows="2" placeholder="ZoomのURL、ミーティングID、パスコードなど（手入力）"></textarea>
+      </div>
+
+      <div class="grid2">
+        <div class="row">
+          <label class="label" for="f-fee">参加費（複数行OK）</label>
+          <textarea class="textarea" id="f-fee" rows="2" placeholder="39,600円　再受講は半額"></textarea>
+        </div>
+        <div class="row">
+          <label class="label" for="f-sheet">申込みスプレッドシートのURL</label>
+          <input type="url" class="input" id="f-sheet" placeholder="https://docs.google.com/spreadsheets/...（手入力）">
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="row">
+          <label class="label" for="f-gas">自動取得URL（Apps Scriptのウェブアプリ）</label>
+          <input type="url" class="input" id="f-gas" placeholder="https://script.google.com/macros/s/.../exec?token=...">
+        </div>
+        <div class="row">
+          <label class="label" for="f-tab">マスター表のタブ名</label>
+          <input type="text" class="input" id="f-tab" placeholder="例：FST / SCCP / Sales">
+        </div>
+      </div>
+
+      <div class="row">
+        <label class="label" for="f-bank">振込先</label>
+        <textarea class="textarea" id="f-bank" rows="2"></textarea>
+      </div>
+
+      <div class="row">
+        <label class="label" for="f-pre">事前学習リンク（あれば）</label>
+        <input type="url" class="input" id="f-pre" placeholder="ビデオリンクなど">
+      </div>
+
+      <div class="row">
+        <div class="chk" style="align-items:center">
+          <input type="checkbox" id="f-haspre" style="width:auto;margin:0" checked>
+          <label for="f-haspre" style="margin:0;font-weight:400;color:var(--ink)">事前学習用のビデオがある（入金後の案内文に含める）</label>
+        </div>
+      </div>
+
+      <div class="row">
+        <label class="label" for="f-extra">補足（この回だけの追記）</label>
+        <textarea class="textarea" id="f-extra" rows="2" placeholder="持ち物、注意事項、フォローアップ講座の案内など"></textarea>
+      </div>
+
+      <div class="row">
+        <label class="label" for="f-template">返信テンプレート（空欄なら標準の文面を使います）</label>
+        <div class="bar" style="margin-bottom:8px">
+          <button type="button" class="btn btn-secondary" id="insert-default-tpl">標準の文面を挿入</button>
+          <span class="status">挿入してから自由に書き換えられます</span>
+        </div>
+        <textarea class="textarea" id="f-template" rows="16" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px" placeholder="「標準の文面を挿入」を押すと、いま使われている文面が入ります"></textarea>
+        <details style="margin-top:8px">
+          <summary style="cursor:pointer;color:var(--muted);font-size:13px">テンプレートの書き方（変数と出し分けの説明）</summary>
+          <div style="font-size:13px;color:var(--muted);line-height:1.8;padding:8px 4px">
+            <p style="margin:4px 0"><b>差し込み変数</b>　波カッコの部分に実際のデータが入ります：<br>
+            {名前}＝申込者の名前（敬称なし）／{イベント名}／{日時}／{コース}／{会場}／{受講料}／{振込先}／{領収書宛名}／{事前学習リンク}／{補足}／{ひとこと}＝個別メッセージ欄</p>
+            <p style="margin:4px 0"><b>行の出し分け</b>　行の先頭に付けると、条件に合うときだけその行が入ります：<br>
+            {新規?}＝新規の方のとき／{リピーター?}＝リピーターのとき／{領収書?}＝領収書が必要なとき／{紹介?}＝「ご紹介をたずねる」オンのとき／{きっかけ?}＝「きっかけをたずねる」オンのとき／{コース?}＝コース選択の申込みのとき／{事前学習?}＝ビデオリンクを含めるとき／{ビデオ後送?}＝ビデオを入金後に送るとき／{ビデオなし?}＝ビデオがない講座のとき</p>
+            <p style="margin:4px 0">変数がすべて空になった行（例：振込先が未登録のときの「（振込先）{振込先}」）は、自動で行ごと消えます。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="row">
+        <label class="label">入力チェック</label>
+        <div class="checklist" id="checklist"></div>
+      </div>
+
+      <div class="bar">
+        <button class="btn btn-primary" id="save-ev">このイベントを保存</button>
+        <button class="btn btn-secondary" id="cancel-ev" hidden>編集をやめる</button>
+        <span class="status" id="save-status"></span>
+      </div>
+    </section>
+  </div>
+
+<script>
+  // ===== Supabase クライアント初期化 =====
+  const SUPABASE_URL = 'https://kzzdsibwjvocbihfqtlv.supabase.co';
+  const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_n2qWIOJzVfrzjYANDe4UzA_O4dLVmZ1';
+  const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: {
+      autoRefreshToken: true,
+      persistSession: true,
+      detectSessionInUrl: true,
+      flowType: 'implicit'
+    }
+  });
+
+  const $ = id => document.getElementById(id);
+  const DEFAULT_BANK = 'GMOあおぞらネット銀行　法人営業部(101)　普通：1660453　株式会社 Robert Fritz Consulting';
+
+  let currentUser = null;
+  let events = [];
+  let editingId = null;
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  }
+
+  // ===== 認証 =====
+  const loginScreen = $('login-screen');
+  const mainApp = $('main-app');
+
+  function showLoginScreen() {
+    loginScreen.style.display = 'flex';
+    mainApp.style.display = 'none';
+  }
+  function showMainApp() {
+    loginScreen.style.display = 'none';
+    mainApp.style.display = 'block';
+  }
+
+  $('google-login-btn').addEventListener('click', async () => {
+    const { error } = await supabaseClient.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.href.split('#')[0] }
+    });
+    if (error) {
+      console.error('ログインエラー:', error);
+      alert('ログインに失敗しました: ' + error.message);
+    }
+  });
+
+  $('logout-btn').addEventListener('click', async () => {
+    const { error } = await supabaseClient.auth.signOut();
+    if (error) console.error('ログアウトエラー:', error);
+  });
+
+  let eventsLoadedForUser = null;
+
+  async function handleSession(session) {
+    if (session && session.user) {
+      currentUser = session.user;
+      showMainApp();
+      if (eventsLoadedForUser !== currentUser.id) {
+        eventsLoadedForUser = currentUser.id;
+        await loadEvents();
+      }
+    } else {
+      currentUser = null;
+      eventsLoadedForUser = null;
+      events = [];
+      showLoginScreen();
+    }
+  }
+
+  supabaseClient.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_OUT') {
+      handleSession(null);
+    } else if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') {
+      handleSession(session);
+    }
+  });
+
+  supabaseClient.auth.getSession().then(({ data: { session }, error }) => {
+    if (error) console.error('セッション取得エラー:', error);
+    handleSession(session);
+  });
+
+  // ===== タブ =====
+  function showTab(which) {
+    const d = which === 'draft';
+    $('tab-draft').setAttribute('aria-selected', d);
+    $('tab-events').setAttribute('aria-selected', !d);
+    $('panel-draft').hidden = !d;
+    $('panel-events').hidden = d;
+  }
+  $('tab-draft').addEventListener('click', () => showTab('draft'));
+  $('tab-events').addEventListener('click', () => showTab('events'));
+  $('goto-events').addEventListener('click', () => showTab('events'));
+
+  // ===== イベントの読み込み・保存 =====
+  async function loadEvents() {
+    try {
+      const { data, error } = await supabaseClient
+        .from('events')
+        .select('*')
+        .eq('user_id', currentUser.id)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.error('イベント読み込みエラー:', error);
+        events = [];
+      } else {
+        events = data || [];
+      }
+    } catch (e) {
+      console.error('loadEvents例外:', e);
+      events = [];
+    }
+    renderAll();
+  }
+
+  // ===== イベント登録フォーム =====
+  const FIELDS = [
+    ['f-name', 'イベント名', true],
+    ['f-date', '日時', true],
+    ['f-place', '会場', false],
+    ['f-zoomurl', 'Zoom URL', false],
+    ['f-fee', '参加費', false],
+    ['f-bank', '振込先', true],
+    ['f-sheet', '申込みスプレッドシートURL', false],
+    ['f-gas', '自動取得URL', false],
+    ['f-tab', 'タブ名', false],
+    ['f-pre', '事前学習リンク', false]
+  ];
+
+  function renderChecklist() {
+    $('checklist').innerHTML = FIELDS.map(([id, label, req]) => {
+      const filled = $(id).value.trim().length > 0;
+      return `<div class="chk ${filled ? 'done' : ''}"><span class="mark">${filled ? '✓' : '○'}</span>` +
+        `<span>${label}${req ? '' : ' <span style="color:var(--faint)">（任意）</span>'}</span></div>`;
+    }).join('');
+  }
+  FIELDS.forEach(([id]) => $(id).addEventListener('input', renderChecklist));
+
+  function blankForm() {
+    editingId = null;
+    FIELDS.forEach(([id]) => { $(id).value = ''; });
+    $('f-extra').value = '';
+    $('f-template').value = '';
+    $('f-haspre').checked = true;
+    $('f-bank').value = DEFAULT_BANK;
+    $('f-format').value = 'zoom';
+    $('f-noteurl').value = '';
+    $('fetch-status').textContent = '';
+    $('fetch-status').classList.remove('error');
+    $('form-title').textContent = '新しいイベントを登録';
+    $('cancel-ev').hidden = true;
+    renderChecklist();
+  }
+  $('cancel-ev').addEventListener('click', blankForm);
+
+  // note記事URLからの自動流し込み
+  $('fetch-btn').addEventListener('click', async () => {
+    const url = $('f-noteurl').value.trim();
+    const statusEl = $('fetch-status');
+    statusEl.classList.remove('error');
+
+    if (!url) {
+      statusEl.classList.add('error');
+      statusEl.textContent = 'note記事のURLを入力してください';
+      return;
+    }
+
+    const btn = $('fetch-btn');
+    btn.disabled = true;
+    statusEl.textContent = '記事を取得中…';
+
+    try {
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/parse-event-article`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': SUPABASE_PUBLISHABLE_KEY,
+          'Authorization': `Bearer ${SUPABASE_PUBLISHABLE_KEY}`
+        },
+        body: JSON.stringify({ url })
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        throw new Error(data.error || `取得に失敗しました (${res.status})`);
+      }
+
+      $('f-name').value = data.name || '';
+      $('f-format').value = data.format === 'onsite' ? 'onsite' : 'zoom';
+      $('f-date').value = data.date || '';
+      $('f-place').value = data.place || '';
+      $('f-fee').value = data.fee || '';
+      $('f-extra').value = data.extra || '';
+      renderChecklist();
+      statusEl.textContent = '記事から流し込みました。内容を確認してください。';
+    } catch (e) {
+      console.error('parse-event-article呼び出しエラー:', e);
+      statusEl.classList.add('error');
+      statusEl.textContent = '取得に失敗しました: ' + e.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('save-ev').addEventListener('click', async () => {
+    if (!currentUser) return;
+
+    const statusEl = $('save-status');
+    statusEl.classList.remove('error');
+
+    const missing = FIELDS.filter(([id, , req]) => req && !$(id).value.trim());
+    if (missing.length) {
+      statusEl.classList.add('error');
+      statusEl.textContent = missing.map(m => m[1]).join('・') + ' が空です';
+      return;
+    }
+
+    const rec = {
+      user_id: currentUser.id,
+      name: $('f-name').value.trim(),
+      format: $('f-format').value,
+      date: $('f-date').value.trim(),
+      place: $('f-place').value.trim(),
+      zoom_url: $('f-zoomurl').value.trim(),
+      fee: $('f-fee').value.trim(),
+      bank: $('f-bank').value.trim(),
+      sheet_url: $('f-sheet').value.trim(),
+      gas_url: $('f-gas').value.trim(),
+      tab_name: $('f-tab').value.trim(),
+      pre_url: $('f-pre').value.trim(),
+      has_pre: $('f-haspre').checked,
+      extra: $('f-extra').value.trim(),
+      template: $('f-template').value.trim() || null,
+      note_url: $('f-noteurl').value.trim() || null,
+      updated_at: new Date().toISOString()
+    };
+
+    try {
+      if (editingId) {
+        const { data, error } = await supabaseClient
+          .from('events').update(rec).eq('id', editingId).select().single();
+        if (error) throw error;
+        const idx = events.findIndex(e => e.id === editingId);
+        if (idx !== -1) events[idx] = data;
+      } else {
+        const { data, error } = await supabaseClient
+          .from('events').insert(rec).select().single();
+        if (error) throw error;
+        events.unshift(data);
+      }
+      statusEl.textContent = '保存しました';
+      setTimeout(() => { statusEl.textContent = ''; }, 2500);
+      blankForm();
+      renderAll();
+    } catch (e) {
+      console.error('イベント保存エラー:', e);
+      statusEl.classList.add('error');
+      statusEl.textContent = '保存に失敗しました: ' + (e.message || '');
+    }
+  });
+
+  function editEvent(id) {
+    const e = events.find(x => x.id === id);
+    if (!e) return;
+    editingId = id;
+    $('f-name').value = e.name || '';
+    $('f-format').value = e.format || 'zoom';
+    $('f-date').value = e.date || '';
+    $('f-place').value = e.place || '';
+    $('f-zoomurl').value = e.zoom_url || '';
+    $('f-fee').value = e.fee || '';
+    $('f-bank').value = e.bank || DEFAULT_BANK;
+    $('f-sheet').value = e.sheet_url || '';
+    $('f-gas').value = e.gas_url || '';
+    $('f-tab').value = e.tab_name || '';
+    $('f-pre').value = e.pre_url || '';
+    $('f-haspre').checked = e.has_pre !== false;
+    $('f-extra').value = e.extra || '';
+    $('f-template').value = e.template || '';
+    $('f-noteurl').value = e.note_url || '';
+    $('fetch-status').textContent = '';
+    $('fetch-status').classList.remove('error');
+    $('form-title').textContent = `「${e.name || ''}」を編集`;
+    $('cancel-ev').hidden = false;
+    renderChecklist();
+    showTab('events');
+    $('panel-events').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  async function deleteEvent(id) {
+    const oldIdx = events.findIndex(e => e.id === id);
+    if (oldIdx === -1) return;
+    const oldEvent = events[oldIdx];
+
+    events = events.filter(e => e.id !== id);
+    renderAll();
+
+    try {
+      const { error } = await supabaseClient.from('events').delete().eq('id', id);
+      if (error) {
+        console.error('イベント削除エラー:', error);
+        events.splice(oldIdx, 0, oldEvent);
+        renderAll();
+      }
+    } catch (e) {
+      console.error('イベント削除例外:', e);
+      events.splice(oldIdx, 0, oldEvent);
+      renderAll();
+    }
+  }
+
+  function renderList() {
+    const listEl = $('ev-list');
+    if (events.length === 0) {
+      listEl.innerHTML = '<div class="empty">まだイベントがありません。下のフォームから登録してください。</div>';
+      return;
+    }
+    listEl.innerHTML = '';
+    events.forEach(e => {
+      const item = document.createElement('div');
+      item.className = 'list-item';
+
+      const nm = document.createElement('span');
+      nm.className = 'list-name';
+      nm.textContent = e.name || '(名称未設定)';
+
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = e.format === 'onsite' ? '対面' : 'ZOOM';
+
+      const editBtn = document.createElement('button');
+      editBtn.className = 'btn btn-secondary';
+      editBtn.textContent = '編集';
+      editBtn.addEventListener('click', () => editEvent(e.id));
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn btn-secondary';
+      delBtn.textContent = '削除';
+      delBtn.addEventListener('click', () => {
+        if (confirm(`「${e.name || 'このイベント'}」を削除しますか？`)) deleteEvent(e.id);
+      });
+
+      item.appendChild(nm);
+      item.appendChild(badge);
+      item.appendChild(editBtn);
+      item.appendChild(delBtn);
+      listEl.appendChild(item);
+    });
+  }
+
+  // ===== ドラフト作成 =====
+  const PF = [
+    ['p-name', 'お名前'], ['p-email', 'メール'], ['p-slot', '申込内容'],
+    ['p-goal', '得たいこと'], ['p-source', 'きっかけ'], ['p-msg', 'メッセージ'],
+    ['p-receipt', '領収書'], ['p-addr', '領収書の宛名'], ['p-fee', '受講料']
+  ];
+
+  function renderParsedFields() {
+    $('parsed-fields').innerHTML = PF.map(([id, label]) =>
+      `<label for="${id}">${label}</label><input type="text" class="input" id="${id}">`).join('');
+  }
+
+  // タブ区切りテキストをパース（Googleシートのコピーで入るセル内改行「"..."」に対応）
+  function parseTSV(raw) {
+    const rows = [];
+    let row = [], cell = '', inQuote = false;
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw[i];
+      if (inQuote) {
+        if (ch === '"') {
+          if (raw[i + 1] === '"') { cell += '"'; i++; }
+          else inQuote = false;
+        } else cell += ch;
+      } else if (ch === '"' && cell === '') {
+        inQuote = true;
+      } else if (ch === '\t') {
+        row.push(cell); cell = '';
+      } else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && raw[i + 1] === '\n') i++;
+        row.push(cell); cell = '';
+        if (row.some(c => c.trim())) rows.push(row);
+        row = [];
+      } else cell += ch;
+    }
+    row.push(cell);
+    if (row.some(c => c.trim())) rows.push(row);
+    return rows;
+  }
+
+  // 見出し名 → 項目のマッピング（部分一致・上から順に判定）
+  function headerKey(h) {
+    h = h.trim();
+    if (!h) return null;
+    if (h.includes('タイムスタンプ')) return 'ts';
+    if (h.includes('メールアドレス') || /^メール/.test(h)) return 'email';
+    if (h.includes('名前')) return 'name';
+    if (h.includes('参加希望') || h.includes('受講するコース') || (h.includes('コース') && !h.includes('得たい'))) return 'slot';
+    if (h.includes('きっかけ') && h.includes('その他')) return 'sourceOther';
+    if (h.includes('きっかけ')) return 'source';
+    if (h.includes('領収書')) return 'receipt';
+    if (h.includes('得たいこと') || h.includes('目標') || h.includes('アクションステップ')) return 'goal';
+    if (h.includes('メッセージ')) return 'msg';
+    return null; // 「最初に受けた時期」「フォローアップ」などは今は使わない
+  }
+
+  function looksLikeHeader(cells) {
+    return cells.some(c => c.includes('タイムスタンプ')) ||
+      (cells.some(c => c.includes('名前')) && cells.some(c => c.includes('メール')) && !cells.some(c => c.includes('@')));
+  }
+
+  // メッセージ欄から領収書の宛名らしき文字列を抜き出す
+  function extractAddr(msg) {
+    if (!msg) return '';
+    let m = msg.match(/(?:領収書の?宛名|宛名)(?:書き)?[はをのー:：]*[\s　]*[「『]?([^\n「」『』]+?)[」』]?(?:で(?:す|お願い)|宛|$)/m);
+    if (m) return m[1].replace(/[\s　]+$/, '').trim();
+    m = msg.match(/^[「『]?([^\n]{2,30}?(?:株式会社|合同会社|有限会社|法人)[^\n]{0,20}?)[」』]?(?:で(?:す|お願い)|宛|$)/m);
+    if (m) return m[1].trim();
+    m = msg.match(/((?:株式会社|合同会社|有限会社|一般社団法人|NPO法人)[\s　]?[^\n\s、。]{1,25})/);
+    if (m) return m[1].trim();
+    return '';
+  }
+
+  function rowToFields(header, cells) {
+    const out = { ts: '', name: '', email: '', source: '', sourceOther: '', msg: '', receipt: '', addr: '', fee: '', slot: '', goal: '' };
+    cells.forEach((c, i) => {
+      const key = header ? headerKey(header[i] || '') : null;
+      c = (c || '').trim();
+      if (!key || !c) return;
+      if (key === 'ts') { if (!out.ts) out.ts = c; return; }
+      if (key === 'sourceOther') out.sourceOther = c;
+      else if (out[key] !== undefined && !out[key]) out[key] = c;
+    });
+    if (out.sourceOther) out.source = out.source ? out.source + ' / ' + out.sourceOther : out.sourceOther;
+    const feeM = (out.slot || '').match(/([\d,]{4,})\s*円/);
+    if (feeM) out.fee = feeM[1] + '円';
+    if (/必要/.test(out.receipt)) out.addr = extractAddr(out.msg);
+    return out;
+  }
+
+  // 見出しなしの1行貼り付け用（従来の推測ロジック）
+  function parseRowLegacy(raw) {
+    const cells = raw.split('\t').map(s => s.trim());
+    const flat = cells.length > 1 ? cells : raw.split(/\n/).map(s => s.trim());
+    const out = { name: '', email: '', source: '', msg: '', receipt: '', addr: '', fee: '', slot: '', goal: '' };
+    const used = new Set();
+    flat.forEach((c, i) => {
+      if (!c) return;
+      if (!out.email && /@/.test(c)) { out.email = c; used.add(i); }
+      else if (!out.fee && /^[¥￥]?[\d,]+円?$/.test(c) && /[¥￥,]/.test(c)) { out.fee = c; used.add(i); }
+      else if (!out.receipt && /領収書/.test(c)) { out.receipt = c; used.add(i); }
+      else if (!out.slot && /(年|月).*(日)/.test(c) && /(円|zoom|会館|オンライン|Zoom|コース)/i.test(c)) { out.slot = c; used.add(i); }
+    });
+    const rest = flat.map((c, i) => ({ c, i })).filter(x => x.c && !used.has(x.i) && !/^\d{4}\/\d{1,2}\/\d{1,2}/.test(x.c) && !/^\d+$/.test(x.c));
+    if (rest.length) { out.name = rest[0].c; used.add(rest[0].i); }
+    const rest2 = rest.slice(1);
+    if (rest2.length) { out.source = rest2[0].c; }
+    let longest = null;
+    rest2.forEach(x => { if (!longest || x.c.length > longest.c.length) longest = x; });
+    if (longest && longest.c.length > 25) out.msg = longest.c;
+    if (out.receipt && /必要/.test(out.receipt)) {
+      out.addr = extractAddr(out.msg) || '';
+    }
+    return out;
+  }
+
+  let parsedRows = [];
+
+  function fillFields(p) {
+    $('p-name').value = p.name || '';
+    $('p-email').value = p.email || '';
+    $('p-source').value = p.source || '';
+    $('p-msg').value = p.msg || '';
+    $('p-receipt').value = p.receipt || '';
+    $('p-addr').value = p.addr || '';
+    $('p-fee').value = p.fee || '';
+    $('p-slot').value = p.slot || '';
+    $('p-goal').value = p.goal || '';
+    // 新規/紹介の自動推測：きっかけ欄は初参加の方だけが答える設問
+    const isNew = !!(p.source && p.source.trim());
+    $('is-new').checked = isNew;
+    $('ask-referrer').checked = isNew && /紹介/.test(p.source || '');
+  }
+
+  function handlePaste() {
+    const raw = $('paste').value;
+    if (!raw.trim()) return;
+    const rows = parseTSV(raw);
+    if (!rows.length) return;
+    let header = null, dataRows = rows;
+    if (looksLikeHeader(rows[0])) {
+      header = rows[0];
+      dataRows = rows.slice(1);
+    }
+    if (!dataRows.length) return;
+    parsedRows = dataRows.map(cells =>
+      header ? rowToFields(header, cells) : parseRowLegacy(cells.join('\t')));
+    const wrap = $('row-pick-wrap');
+    if (parsedRows.length > 1) {
+      wrap.hidden = false;
+      $('row-pick').innerHTML = parsedRows.map((p, i) =>
+        `<option value="${i}">${esc(p.name || p.email || ('申込み ' + (i + 1)))}</option>`).join('');
+      $('row-pick').value = '0';
+    } else {
+      wrap.hidden = true;
+    }
+    fillFields(parsedRows[0]);
+  }
+
+  $('paste').addEventListener('input', handlePaste);
+  $('row-pick').addEventListener('change', () => {
+    const p = parsedRows[Number($('row-pick').value)];
+    if (p) fillFields(p);
+  });
+
+  function currentEvent() {
+    return events.find(e => e.id === $('ev-pick').value);
+  }
+
+  function renderSheetBar() {
+    const e = currentEvent();
+    const bar = $('sheet-bar');
+    if (!e) { bar.innerHTML = ''; return; }
+    const parts = [];
+    if (e.gas_url && e.tab_name) {
+      parts.push(`<button type="button" class="btn btn-primary" id="fetch-latest">最新の申込みを取得</button>`);
+    }
+    if (e.sheet_url) {
+      parts.push(`<a href="${esc(e.sheet_url)}" target="_blank" rel="noopener"><button type="button" class="btn btn-secondary">申込みシートを開く</button></a>`);
+    }
+    if (!parts.length) {
+      parts.push(`<span class="status">イベント登録で「自動取得URL＋タブ名」か「スプレッドシートURL」を設定すると、ここから取得・確認できます。</span>`);
+    }
+    parts.push(`<span class="status" id="fetch-latest-status"></span>`);
+    bar.innerHTML = parts.join('');
+    const btn = bar.querySelector('#fetch-latest');
+    if (btn) btn.addEventListener('click', fetchLatest);
+  }
+
+  async function fetchLatest() {
+    const e = currentEvent();
+    if (!e || !e.gas_url || !e.tab_name) return;
+    const btn = $('sheet-bar').querySelector('#fetch-latest');
+    const statusEl = $('fetch-latest-status');
+    statusEl.classList.remove('error');
+    statusEl.textContent = '取得中…';
+    if (btn) btn.disabled = true;
+    try {
+      const sep = e.gas_url.includes('?') ? '&' : '?';
+      const res = await fetch(e.gas_url + sep + 'sheet=' + encodeURIComponent(e.tab_name) + '&limit=10');
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || '取得に失敗しました (' + res.status + ')');
+      }
+      if (!data.rows || !data.rows.length) {
+        statusEl.textContent = 'このタブにはまだ申込みがありません。';
+        return;
+      }
+      // 新しい順に並べ替えて既存の流れに乗せる
+      const rows = data.rows.slice().reverse();
+      parsedRows = rows.map(cells => rowToFields(data.header, cells));
+      const wrap = $('row-pick-wrap');
+      if (parsedRows.length > 1) {
+        wrap.hidden = false;
+        $('row-pick').innerHTML = parsedRows.map((p, i) =>
+          `<option value="${i}">${esc((p.name || p.email || ('申込み ' + (i + 1))) + (p.ts ? '　' + p.ts : ''))}${i === 0 ? '（最新）' : ''}</option>`).join('');
+        $('row-pick').value = '0';
+      } else {
+        wrap.hidden = true;
+      }
+      $('paste').value = '';
+      fillFields(parsedRows[0]);
+      statusEl.textContent = '最新の申込み（' + (parsedRows[0].name || parsedRows[0].email || '') + 'さん）を取り込みました。';
+    } catch (err) {
+      console.error('fetchLatest エラー:', err);
+      statusEl.classList.add('error');
+      statusEl.textContent = '取得できませんでした：' + (err.message || '');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function renderPicker() {
+    const pick = $('ev-pick');
+    const prev = pick.value;
+    pick.innerHTML = events.map(e => `<option value="${e.id}">${esc(e.name || '(名称未設定)')}</option>`).join('');
+    if (prev && events.some(e => e.id === prev)) pick.value = prev;
+    renderSheetBar();
+  }
+  $('ev-pick').addEventListener('change', renderSheetBar);
+
+  // ===== テンプレート =====
+  const DEFAULT_TEMPLATE = `{名前}さま
+
+{新規?}{イベント名}へのお申込みありがとうございます。
+{リピーター?}いつもありがとうございます。
+{リピーター?}{イベント名}へのお申込み、確かに承りました。
+
+{ひとこと}
+
+{コース?}・コース：{コース}
+・日　時：{日時}
+
+・会　場：{会場}
+
+・受講料：{受講料}
+（振込先）{振込先}
+
+{領収書?}領収書は「{領収書宛名}」宛でご用意いたします。
+
+{事前学習?}事前学習用のビデオはこちらからご覧いただけます。
+{事前学習?}{事前学習リンク}
+{事前学習?}
+{事前学習?}ご入金後、領収書をお送りします。
+{ビデオ後送?}ご入金後、領収書と事前学習用のビデオリンクをお送りします。
+{ビデオなし?}ご入金後、領収書をお送りします。
+
+{補足}
+
+{紹介?}もしよかったら、どなたのご紹介でしたか教えていただけると嬉しいです。
+{きっかけ?}もしよかったら、このワークショップを知ったきっかけを教えていただけると嬉しいです。
+
+森山千賀子`;
+
+  $('insert-default-tpl').addEventListener('click', () => {
+    const cur = $('f-template').value.trim();
+    if (cur && cur !== DEFAULT_TEMPLATE &&
+        !confirm('いま入っているテンプレートを標準の文面で置き換えます。よろしいですか？')) return;
+    $('f-template').value = DEFAULT_TEMPLATE;
+  });
+
+  // 生成に使う「変数」と「出し分け条件」を組み立てる
+  function draftContext(ev, f, personal) {
+    const honor = f.name ? f.name.replace(/[（(].*?[）)]/g, '').trim() : 'お名前';
+    const slot = f.slot || '';
+    const slotIsDate = /(\d{4}年|\d{1,2}月\d{1,2}日)/.test(slot);
+    const isCourse = !!slot && !slotIsDate;
+    // 複数行の値は2行目以降を字下げして「・日　時：」などの見出しに揃える
+    const indent = s => (s || '').split('\n').map(l => l.trim()).filter(Boolean).join('\n　　　　　');
+    const dateVal = indent(isCourse
+      ? (ev.date || '')
+      : (slot ? slot.replace(/受講料[\s　]*/g, '').replace(/[\s　]*[\d,]{4,}\s*円.*$/, '').trim() : (ev.date || '')));
+    let placeVal;
+    if (ev.format === 'onsite') {
+      placeVal = (ev.place || '').split('\n').filter(Boolean).join('\n　　　　　');
+    } else {
+      placeVal = ['オンライン（Zoom）'].concat((ev.zoom_url || '').split('\n').filter(Boolean)).join('\n　　　　　');
+    }
+    const feeText = f.fee || ev.fee || '';
+    const feeVal = feeText ? indent(feeText.replace(/^[¥￥]/, '')) + (/税込/.test(feeText) ? '' : '（税込）') : '';
+    const withPre = $('incl-pre').checked && !!ev.pre_url;
+    const vars = {
+      '名前': honor,
+      'イベント名': ev.name || '',
+      '日時': dateVal,
+      'コース': isCourse ? slot : '',
+      '会場': placeVal,
+      '受講料': feeVal,
+      '振込先': indent(ev.bank || ''),
+      '領収書宛名': f.addr || honor,
+      '事前学習リンク': ev.pre_url || '',
+      '補足': ev.extra || '',
+      'ひとこと': personal || '',
+      'メール': f.email || ''
+    };
+    const conds = {
+      '新規': $('is-new').checked,
+      'リピーター': !$('is-new').checked,
+      '領収書': !!(f.receipt && /必要/.test(f.receipt)),
+      '紹介': $('ask-referrer').checked,
+      'きっかけ': $('ask-source').checked,
+      'コース': isCourse,
+      '事前学習': withPre,
+      'ビデオ後送': !withPre && ev.has_pre !== false,
+      'ビデオなし': !withPre && ev.has_pre === false
+    };
+    return { vars, conds };
+  }
+
+  function renderTemplate(tpl, ctx) {
+    const out = [];
+    for (let line of tpl.split('\n')) {
+      // 行頭などの {◯◯?} マーカー：条件に合わなければ行ごと外す
+      let keep = true;
+      line = line.replace(/\{([^{}]+)\?\}/g, (m, name) => {
+        name = name.trim();
+        if (!(name in ctx.conds)) return m; // 知らないマーカーはそのまま残す（打ち間違いに気づけるように）
+        if (!ctx.conds[name]) keep = false;
+        return '';
+      });
+      if (!keep) continue;
+      // {◯◯} の差し込み
+      let hadVar = false, allEmpty = true;
+      line = line.replace(/\{([^{}]+)\}/g, (m, name) => {
+        name = name.trim();
+        if (!(name in ctx.vars)) return m;
+        hadVar = true;
+        const v = ctx.vars[name];
+        if (v) allEmpty = false;
+        return v;
+      });
+      // 変数がすべて空だった行は行ごと外す（「（振込先）」だけ残る、を防ぐ）
+      if (hadVar && allEmpty) continue;
+      out.push(line);
+    }
+    return out.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
+  }
+
+  function baseDraft(ev, f, personal) {
+    const tpl = (ev.template && ev.template.trim()) ? ev.template : DEFAULT_TEMPLATE;
+    return renderTemplate(tpl, draftContext(ev, f, personal));
+  }
+
+  $('gen').addEventListener('click', () => {
+    const ev = currentEvent();
+    if (!ev) return;
+    const f = {
+      name: $('p-name').value.trim(),
+      email: $('p-email').value.trim(),
+      source: $('p-source').value.trim(),
+      msg: $('p-msg').value.trim(),
+      receipt: $('p-receipt').value.trim(),
+      addr: $('p-addr').value.trim(),
+      fee: $('p-fee').value.trim(),
+      slot: $('p-slot').value.trim(),
+      goal: $('p-goal').value.trim()
+    };
+    $('out').value = baseDraft(ev, f, $('p-personal').value.trim());
+    $('gen-status').textContent = '';
+  });
+
+  $('copy').addEventListener('click', async () => {
+    const t = $('out').value;
+    if (!t) return;
+    const statusEl = $('copy-status');
+    try {
+      await navigator.clipboard.writeText(t);
+      statusEl.textContent = 'コピーしました';
+    } catch (e) {
+      $('out').select();
+      document.execCommand('copy');
+      statusEl.textContent = 'コピーしました';
+    }
+    setTimeout(() => { statusEl.textContent = ''; }, 2500);
+  });
+
+  function renderAll() {
+    renderList();
+    renderPicker();
+    const none = events.length === 0;
+    $('draft-body').hidden = none;
+    $('draft-empty').hidden = !none;
+  }
+
+  renderParsedFields();
+  blankForm();
+</script>
+</body>
+</html>
