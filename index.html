@@ -385,8 +385,8 @@
           </select>
         </div>
         <div class="row">
-          <label class="label" for="f-date">日時</label>
-          <input type="text" class="input" id="f-date" placeholder="2026年5月15日(金) 15:00〜18:00">
+          <label class="label" for="f-date">日時（複数行OK。年間スケジュールなどはそのまま貼れます）</label>
+          <textarea class="textarea" id="f-date" rows="2" placeholder="2026年5月15日(金) 15:00〜18:00"></textarea>
         </div>
       </div>
 
@@ -402,8 +402,8 @@
 
       <div class="grid2">
         <div class="row">
-          <label class="label" for="f-fee">参加費</label>
-          <input type="text" class="input" id="f-fee" placeholder="39,600円　再受講は半額">
+          <label class="label" for="f-fee">参加費（複数行OK）</label>
+          <textarea class="textarea" id="f-fee" rows="2" placeholder="39,600円　再受講は半額"></textarea>
         </div>
         <div class="row">
           <label class="label" for="f-sheet">申込みスプレッドシートのURL</label>
@@ -1114,9 +1114,11 @@
     const slot = f.slot || '';
     const slotIsDate = /(\d{4}年|\d{1,2}月\d{1,2}日)/.test(slot);
     const isCourse = !!slot && !slotIsDate;
-    const dateVal = isCourse
+    // 複数行の値は2行目以降を字下げして「・日　時：」などの見出しに揃える
+    const indent = s => (s || '').split('\n').map(l => l.trim()).filter(Boolean).join('\n　　　　　');
+    const dateVal = indent(isCourse
       ? (ev.date || '')
-      : (slot ? slot.replace(/受講料[\s　]*/g, '').replace(/[\s　]*[\d,]{4,}\s*円.*$/, '').trim() : (ev.date || ''));
+      : (slot ? slot.replace(/受講料[\s　]*/g, '').replace(/[\s　]*[\d,]{4,}\s*円.*$/, '').trim() : (ev.date || '')));
     let placeVal;
     if (ev.format === 'onsite') {
       placeVal = (ev.place || '').split('\n').filter(Boolean).join('\n　　　　　');
@@ -1124,7 +1126,7 @@
       placeVal = ['オンライン（Zoom）'].concat((ev.zoom_url || '').split('\n').filter(Boolean)).join('\n　　　　　');
     }
     const feeText = f.fee || ev.fee || '';
-    const feeVal = feeText ? feeText.replace(/^[¥￥]/, '') + (/税込/.test(feeText) ? '' : '（税込）') : '';
+    const feeVal = feeText ? indent(feeText.replace(/^[¥￥]/, '')) + (/税込/.test(feeText) ? '' : '（税込）') : '';
     const withPre = $('incl-pre').checked && !!ev.pre_url;
     const vars = {
       '名前': honor,
@@ -1133,7 +1135,7 @@
       'コース': isCourse ? slot : '',
       '会場': placeVal,
       '受講料': feeVal,
-      '振込先': ev.bank || '',
+      '振込先': indent(ev.bank || ''),
       '領収書宛名': f.addr || honor,
       '事前学習リンク': ev.pre_url || '',
       '補足': ev.extra || '',
