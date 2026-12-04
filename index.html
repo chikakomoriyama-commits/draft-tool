@@ -199,6 +199,7 @@
   .chk.done .mark { color: var(--accent); }
 
   .list-item {
+    flex-wrap: wrap;
     border: 1px solid var(--hairline);
     border-radius: 4px;
     padding: 12px 14px;
@@ -242,6 +243,9 @@
   .out:focus { border-color: var(--accent); }
 
   .hint { font-size: 11px; color: var(--faint); margin-top: 6px; line-height: 1.6; }
+  .workflow { font-size: 13px; line-height: 1.8; color: var(--muted); margin: 0 0 20px; }
+  .list-facts { flex-basis: 100%; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.7; color: var(--muted); }
+  #event-editor > summary { cursor: pointer; color: var(--accent); margin-bottom: 18px; }
 
   @media (max-width: 480px) {
     .grid2 { grid-template-columns: 1fr; }
@@ -254,7 +258,7 @@
   <!-- ログイン画面 -->
   <div id="login-screen" style="display:none;">
     <h1 class="login-title">申込み返信ドラフト</h1>
-    <p class="login-subtitle">イベントを登録しておくと、申込み1行を貼るだけで返信文ができます。</p>
+    <p class="login-subtitle">正しい案内情報をここに。返信は下書きを確認してから送信。</p>
     <button id="google-login-btn" class="google-login-btn">
       <svg class="google-icon" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
         <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/>
@@ -271,18 +275,19 @@
     <div class="header">
       <div>
         <div class="title">申込み返信ドラフト</div>
-        <div class="sub">イベントを登録しておくと、申込み1行を貼るだけで返信文ができます。</div>
+        <div class="sub">正しい案内情報をここに。返信は下書きを確認してから送信。</div>
       </div>
       <button class="logout-btn" id="logout-btn">ログアウト</button>
     </div>
 
     <div class="tabs" role="tablist">
-      <button class="tab" id="tab-draft" role="tab" aria-selected="true">ドラフト作成</button>
-      <button class="tab" id="tab-events" role="tab" aria-selected="false">イベント登録</button>
+      <button class="tab" id="tab-events" role="tab" aria-selected="true" aria-controls="panel-events">講座・案内情報</button>
+      <button class="tab" id="tab-draft" role="tab" aria-selected="false" aria-controls="panel-draft">返信文の試作</button>
     </div>
 
     <!-- ============ ドラフト作成 ============ -->
-    <section class="panel" id="panel-draft" role="tabpanel">
+    <section class="panel" id="panel-draft" role="tabpanel" aria-labelledby="tab-draft" hidden>
+      <p class="workflow">登録した案内情報で返信文を試せます。ここで作る文面は下書きです。内容を確認し、メール画面でご自身が送信してください。</p>
       <div id="draft-body">
         <div class="row">
           <label class="label" for="ev-pick">イベント</label>
@@ -357,21 +362,27 @@
         </div>
       </div>
       <div class="empty" id="draft-empty" hidden>
-        まずイベントを登録してください。<br>
-        <button class="btn btn-secondary" style="margin-top:12px" id="goto-events">イベント登録へ</button>
+        まず講座・開催回の案内情報を登録してください。<br>
+        <button class="btn btn-secondary" style="margin-top:12px" id="goto-events">講座・案内情報へ</button>
       </div>
     </section>
 
     <!-- ============ イベント登録 ============ -->
-    <section class="panel" id="panel-events" role="tabpanel" hidden>
+    <section class="panel" id="panel-events" role="tabpanel" aria-labelledby="tab-events">
+      <p class="workflow"><strong>ここは、返信の根拠になる情報を管理する場所です。</strong><br>
+        日程・受講料・会場・Zoomリンクなどを講座や開催回ごとに保存します。<br>
+        返信は、この情報を使ってAIに下書きを依頼 → ご自身が確認 → メール画面で送信、という運用にします。</p>
+      <p class="hint">メールの自動取り込み・メールアカウントへの下書き保存は、この画面にはまだ接続されていません。右の「返信文の試作」で、登録情報を使った文面を確認できます。</p>
       <div class="row">
-        <label class="label">登録済みのイベント</label>
+        <label class="label">登録済みの講座・開催回</label>
         <div id="ev-list"></div>
       </div>
+      <span class="status" id="save-status" role="status" aria-live="polite"></span>
 
       <hr class="divider">
 
-      <div class="row"><label class="label" id="form-title">新しいイベントを登録</label></div>
+      <details id="event-editor">
+      <summary id="form-title">講座・開催回を追加</summary>
 
       <div class="row">
         <label class="label" for="f-noteurl">note記事のURL</label>
@@ -383,7 +394,7 @@
       </div>
 
       <div class="row">
-        <label class="label" for="f-name">イベント名</label>
+        <label class="label" for="f-name">講座・開催回の名前</label>
         <input type="text" class="input" id="f-name" placeholder="例：セールスの構造アプローチ ワークショップ">
       </div>
 
@@ -480,10 +491,10 @@
       </div>
 
       <div class="bar">
-        <button class="btn btn-primary" id="save-ev">このイベントを保存</button>
+        <button class="btn btn-primary" id="save-ev">案内情報を保存</button>
         <button class="btn btn-secondary" id="cancel-ev" hidden>編集をやめる</button>
-        <span class="status" id="save-status"></span>
       </div>
+      </details>
     </section>
   </div>
 
@@ -647,7 +658,8 @@
     $('f-noteurl').value = '';
     $('fetch-status').textContent = '';
     $('fetch-status').classList.remove('error');
-    $('form-title').textContent = '新しいイベントを登録';
+    $('form-title').textContent = '講座・開催回を追加';
+    $('event-editor').open = false;
     $('cancel-ev').hidden = true;
     renderChecklist();
   }
@@ -780,10 +792,11 @@
     $('fetch-status').textContent = '';
     $('fetch-status').classList.remove('error');
     $('form-title').textContent = `「${e.name || ''}」を編集`;
+    $('event-editor').open = true;
     $('cancel-ev').hidden = false;
     renderChecklist();
     showTab('events');
-    $('panel-events').scrollIntoView({ behavior: 'smooth' });
+    $('event-editor').scrollIntoView({ behavior: 'smooth' });
   }
 
   async function deleteEvent(id) {
@@ -811,7 +824,7 @@
   function renderList() {
     const listEl = $('ev-list');
     if (events.length === 0) {
-      listEl.innerHTML = '<div class="empty">まだイベントがありません。下のフォームから登録してください。</div>';
+      listEl.innerHTML = '<div class="empty">まだ案内情報がありません。「講座・開催回を追加」から登録できます。</div>';
       return;
     }
     listEl.innerHTML = '';
@@ -843,6 +856,13 @@
       item.appendChild(badge);
       item.appendChild(editBtn);
       item.appendChild(delBtn);
+      const facts = document.createElement('div');
+      facts.className = 'list-facts';
+      facts.textContent = [
+        ['日時', e.date], ['受講料', e.fee],
+        [e.format === 'onsite' ? '会場' : 'Zoom・接続案内', e.format === 'onsite' ? e.place : e.zoom_url]
+      ].map(([label, value]) => label + '：' + (value || '未登録')).join('\n');
+      item.appendChild(facts);
       listEl.appendChild(item);
     });
   }
