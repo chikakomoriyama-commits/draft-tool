@@ -1,0 +1,5 @@
+{
+  "name": "workspace-reply-drafts",
+  "private": true,
+  "scripts": { "test": "node --test tests/*.test.cjs" }
+}
